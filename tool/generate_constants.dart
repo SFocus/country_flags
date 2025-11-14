@@ -1,0 +1,154 @@
+#!/usr/bin/env dart
+
+import 'dart:io';
+import 'package:path/path.dart' as path;
+
+/// Script to generate Dart constants from available flag SVG files.
+///
+/// Scans the flag_source directories and generates:
+/// - List of available country codes (alpha-2)
+/// - Mapping from alpha-3 to alpha-2 codes
+/// - Utility functions for code validation
+///
+/// Usage: dart tool/generate_constants.dart
+
+const String flagsDir4x3 = 'flag_source/4x3';
+const String outputFile = 'lib/src/flags/country_codes.dart';
+
+// ISO 3166-1 alpha-2 to alpha-3 mapping
+const Map<String, String> alpha2ToAlpha3 = {
+  'ad': 'and', 'ae': 'are', 'af': 'afg', 'ag': 'atg', 'ai': 'aia', 'al': 'alb',
+  'am': 'arm', 'ao': 'ago', 'aq': 'ata', 'ar': 'arg', 'as': 'asm', 'at': 'aut',
+  'au': 'aus', 'aw': 'abw', 'ax': 'ala', 'az': 'aze', 'ba': 'bih', 'bb': 'brb',
+  'bd': 'bgd', 'be': 'bel', 'bf': 'bfa', 'bg': 'bgr', 'bh': 'bhr', 'bi': 'bdi',
+  'bj': 'ben', 'bl': 'blm', 'bm': 'bmu', 'bn': 'brn', 'bo': 'bol', 'bq': 'bes',
+  'br': 'bra', 'bs': 'bhs', 'bt': 'btn', 'bv': 'bvt', 'bw': 'bwa', 'by': 'blr',
+  'bz': 'blz', 'ca': 'can', 'cc': 'cck', 'cd': 'cod', 'cf': 'caf', 'cg': 'cog',
+  'ch': 'che', 'ci': 'civ', 'ck': 'cok', 'cl': 'chl', 'cm': 'cmr', 'cn': 'chn',
+  'co': 'col', 'cr': 'cri', 'cu': 'cub', 'cv': 'cpv', 'cw': 'cuw', 'cx': 'cxr',
+  'cy': 'cyp', 'cz': 'cze', 'de': 'deu', 'dj': 'dji', 'dk': 'dnk', 'dm': 'dma',
+  'do': 'dom', 'dz': 'dza', 'ec': 'ecu', 'ee': 'est', 'eg': 'egy', 'eh': 'esh',
+  'er': 'eri', 'es': 'esp', 'et': 'eth', 'eu': 'eur', 'fi': 'fin', 'fj': 'fji',
+  'fk': 'flk', 'fm': 'fsm', 'fo': 'fro', 'fr': 'fra', 'ga': 'gab', 'gb': 'gbr',
+  'gd': 'grd', 'ge': 'geo', 'gf': 'guf', 'gg': 'ggy', 'gh': 'gha', 'gi': 'gib',
+  'gl': 'grl', 'gm': 'gmb', 'gn': 'gin', 'gp': 'glp', 'gq': 'gnq', 'gr': 'grc',
+  'gs': 'sgs', 'gt': 'gtm', 'gu': 'gum', 'gw': 'gnb', 'gy': 'guy', 'hk': 'hkg',
+  'hm': 'hmd', 'hn': 'hnd', 'hr': 'hrv', 'ht': 'hti', 'hu': 'hun', 'id': 'idn',
+  'ie': 'irl', 'il': 'isr', 'im': 'imn', 'in': 'ind', 'io': 'iot', 'iq': 'irq',
+  'ir': 'irn', 'is': 'isl', 'it': 'ita', 'je': 'jey', 'jm': 'jam', 'jo': 'jor',
+  'jp': 'jpn', 'ke': 'ken', 'kg': 'kgz', 'kh': 'khm', 'ki': 'kir', 'km': 'com',
+  'kn': 'kna', 'kp': 'prk', 'kr': 'kor', 'kw': 'kwt', 'ky': 'cym', 'kz': 'kaz',
+  'la': 'lao', 'lb': 'lbn', 'lc': 'lca', 'li': 'lie', 'lk': 'lka', 'lr': 'lbr',
+  'ls': 'lso', 'lt': 'ltu', 'lu': 'lux', 'lv': 'lva', 'ly': 'lby', 'ma': 'mar',
+  'mc': 'mco', 'md': 'mda', 'me': 'mne', 'mf': 'maf', 'mg': 'mdg', 'mh': 'mhl',
+  'mk': 'mkd', 'ml': 'mli', 'mm': 'mmr', 'mn': 'mng', 'mo': 'mac', 'mp': 'mnp',
+  'mq': 'mtq', 'mr': 'mrt', 'ms': 'msr', 'mt': 'mlt', 'mu': 'mus', 'mv': 'mdv',
+  'mw': 'mwi', 'mx': 'mex', 'my': 'mys', 'mz': 'moz', 'na': 'nam', 'nc': 'ncl',
+  'ne': 'ner', 'nf': 'nfk', 'ng': 'nga', 'ni': 'nic', 'nl': 'nld', 'no': 'nor',
+  'np': 'npl', 'nr': 'nru', 'nu': 'niu', 'nz': 'nzl', 'om': 'omn', 'pa': 'pan',
+  'pe': 'per', 'pf': 'pyf', 'pg': 'png', 'ph': 'phl', 'pk': 'pak', 'pl': 'pol',
+  'pm': 'spm', 'pn': 'pcn', 'pr': 'pri', 'ps': 'pse', 'pt': 'prt', 'pw': 'plw',
+  'py': 'pry', 'qa': 'qat', 're': 'reu', 'ro': 'rou', 'rs': 'srb', 'ru': 'rus',
+  'rw': 'rwa', 'sa': 'sau', 'sb': 'slb', 'sc': 'syc', 'sd': 'sdn', 'se': 'swe',
+  'sg': 'sgp', 'sh': 'shn', 'si': 'svn', 'sj': 'sjm', 'sk': 'svk', 'sl': 'sle',
+  'sm': 'smr', 'sn': 'sen', 'so': 'som', 'sr': 'sur', 'ss': 'ssd', 'st': 'stp',
+  'sv': 'slv', 'sx': 'sxm', 'sy': 'syr', 'sz': 'swz', 'tc': 'tca', 'td': 'tcd',
+  'tf': 'atf', 'tg': 'tgo', 'th': 'tha', 'tj': 'tjk', 'tk': 'tkl', 'tl': 'tls',
+  'tm': 'tkm', 'tn': 'tun', 'to': 'ton', 'tr': 'tur', 'tt': 'tto', 'tv': 'tuv',
+  'tw': 'twn', 'tz': 'tza', 'ua': 'ukr', 'ug': 'uga', 'um': 'umi', 'us': 'usa',
+  'uy': 'ury', 'uz': 'uzb', 'va': 'vat', 'vc': 'vct', 've': 'ven', 'vg': 'vgb',
+  'vi': 'vir', 'vn': 'vnm', 'vu': 'vut', 'wf': 'wlf', 'ws': 'wsm', 'xk': 'xkx',
+  'ye': 'yem', 'yt': 'myt', 'za': 'zaf', 'zm': 'zmb', 'zw': 'zwe',
+};
+
+void main() async {
+  print('🔧 Generating country code constants...\n');
+
+  // Read available flags from 4x3 directory
+  final flagsDirectory = Directory(flagsDir4x3);
+
+  if (!await flagsDirectory.exists()) {
+    print('❌ Error: $flagsDir4x3 directory not found.');
+    print('   Please run download_flags.dart first.');
+    exit(1);
+  }
+
+  final svgFiles = await flagsDirectory
+      .list()
+      .where((entity) => entity is File && entity.path.endsWith('.svg'))
+      .map((entity) => path.basenameWithoutExtension(entity.path))
+      .toList();
+
+  svgFiles.sort();
+
+  print('Found ${svgFiles.length} flag files');
+
+  // Generate alpha-3 to alpha-2 mapping for available codes
+  final alpha3ToAlpha2Map = <String, String>{};
+  for (final alpha2 in svgFiles) {
+    if (alpha2ToAlpha3.containsKey(alpha2)) {
+      alpha3ToAlpha2Map[alpha2ToAlpha3[alpha2]!] = alpha2;
+    }
+  }
+
+  // Generate the Dart file
+  final buffer = StringBuffer();
+  buffer.writeln('// GENERATED CODE - DO NOT MODIFY BY HAND');
+  buffer.writeln('// Generated by tool/generate_constants.dart');
+  buffer.writeln('');
+  buffer.writeln('/// List of all available ISO 3166-1 alpha-2 country codes.');
+  buffer.writeln('///');
+  buffer.writeln('/// This list includes all countries for which flag SVGs are available.');
+  buffer.writeln('const List<String> availableCountryCodes = [');
+
+  for (final code in svgFiles) {
+    buffer.writeln("  '$code',");
+  }
+
+  buffer.writeln('];');
+  buffer.writeln('');
+  buffer.writeln('/// Mapping from ISO 3166-1 alpha-3 codes to alpha-2 codes.');
+  buffer.writeln('///');
+  buffer.writeln('/// Allows the CountryFlag widget to accept both 2-letter and 3-letter');
+  buffer.writeln('/// country codes. For example, both "US" and "USA" will display the');
+  buffer.writeln('/// United States flag.');
+  buffer.writeln('const Map<String, String> alpha3ToAlpha2 = {');
+
+  alpha3ToAlpha2Map.forEach((alpha3, alpha2) {
+    buffer.writeln("  '$alpha3': '$alpha2',");
+  });
+
+  buffer.writeln('};');
+  buffer.writeln('');
+  buffer.writeln('/// Normalizes a country code to ISO 3166-1 alpha-2 format.');
+  buffer.writeln('///');
+  buffer.writeln('/// Accepts both alpha-2 (e.g., "US") and alpha-3 (e.g., "USA") codes.');
+  buffer.writeln('/// Returns the alpha-2 code in lowercase, or null if the code is invalid.');
+  buffer.writeln('String? normalizeCountryCode(String code) {');
+  buffer.writeln('  final normalized = code.toLowerCase().trim();');
+  buffer.writeln('  ');
+  buffer.writeln('  // Check if it\'s a valid alpha-2 code');
+  buffer.writeln('  if (availableCountryCodes.contains(normalized)) {');
+  buffer.writeln('    return normalized;');
+  buffer.writeln('  }');
+  buffer.writeln('  ');
+  buffer.writeln('  // Check if it\'s a valid alpha-3 code');
+  buffer.writeln('  if (alpha3ToAlpha2.containsKey(normalized)) {');
+  buffer.writeln('    return alpha3ToAlpha2[normalized];');
+  buffer.writeln('  }');
+  buffer.writeln('  ');
+  buffer.writeln('  return null;');
+  buffer.writeln('}');
+
+  // Ensure the output directory exists
+  final outputDirectory = Directory(path.dirname(outputFile));
+  await outputDirectory.create(recursive: true);
+
+  // Write the file
+  final file = File(outputFile);
+  await file.writeAsString(buffer.toString());
+
+  print('✅ Generated $outputFile');
+  print('   Contains ${svgFiles.length} country codes');
+  print('   With ${alpha3ToAlpha2Map.length} alpha-3 mappings');
+}

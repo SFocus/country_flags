@@ -1,0 +1,25 @@
+name: country_flags
+description: A Flutter package for displaying country flags with customizable shapes and aspect ratios. Supports auto-updates from flag-icons repository.
+version: 1.0.0
+homepage: https://github.com/sfocus/country_flags
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+  flutter: '>=3.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_svg: ^2.2.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  path: ^1.9.1
+  http: ^1.6.0
+
+flutter:
+  assets:
+    - flag_source/4x3/
+    - flag_source/1x1/
